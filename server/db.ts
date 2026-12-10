@@ -1,8 +1,20 @@
 import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { hashPassword } from './auth.ts';
 
-const DB_PATH = path.resolve(process.cwd(), 'medistock.db');
+function resolveWritableDbPath(): string {
+  const localPath = path.resolve(process.cwd(), 'medistock.db');
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    return localPath;
+  } catch {
+    return path.join(os.tmpdir(), 'medistock.db');
+  }
+}
+
+const DB_PATH = resolveWritableDbPath();
 export const db = new Database(DB_PATH);
 
 db.pragma('journal_mode = WAL');

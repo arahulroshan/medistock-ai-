@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Bot, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { StatusBadge } from '../components/NeonUI.tsx';
+import { parseJsonResponse } from '../utils/api.ts';
 import type { AiDecisionAnalysis } from '../types.ts';
 
 interface ChatTurn {
@@ -48,10 +49,10 @@ export function AiAssistantView({ token }: { token: string }) {
         },
         body: JSON.stringify({ prompt: promptText }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'AI analysis failed.');
-      }
+      const data = await parseJsonResponse<{ analysis: AiDecisionAnalysis }>(
+        res,
+        'AI analysis failed.'
+      );
       setAnalysis(data.analysis);
     } catch (err: unknown) {
       setAnalysisError(err instanceof Error ? err.message : 'Unable to run AI briefing.');
@@ -78,10 +79,7 @@ export function AiAssistantView({ token }: { token: string }) {
         },
         body: JSON.stringify({ question: trimmed }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'AI response failed.');
-      }
+      const data = await parseJsonResponse<{ answer: string }>(res, 'AI response failed.');
       setChatHistory((prev) => [...prev, { role: 'assistant', text: data.answer }]);
     } catch (err: unknown) {
       setChatError(err instanceof Error ? err.message : 'Failed to reach AI service.');

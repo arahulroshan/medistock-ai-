@@ -26,6 +26,7 @@ import { AiAssistantView } from './views/AiAssistantView.tsx';
 import { ReportsView } from './views/ReportsView.tsx';
 import { AccessManagementView } from './views/AccessManagementView.tsx';
 import { AuthView } from './views/AuthView.tsx';
+import { parseJsonResponse } from './utils/api.ts';
 import type {
   DashboardSummary,
   ExpiryIntelligenceItem,
@@ -87,18 +88,20 @@ export default function App() {
       fetch('/api/facilities', { headers }),
     ]);
 
-    if (!dashRes.ok) {
-      throw new Error('Failed to load workspace intelligence data.');
-    }
-
     const [dashJson, medJson, fcJson, expJson, redJson, procJson, facJson] = await Promise.all([
-      dashRes.json(),
-      medRes.json(),
-      fcRes.json(),
-      expRes.json(),
-      redRes.json(),
-      procRes.json(),
-      facRes.json(),
+      parseJsonResponse<DashboardSummary>(dashRes, 'Failed to load dashboard.'),
+      parseJsonResponse<{ medicines?: MedicineBatch[] }>(medRes, 'Failed to load inventory.'),
+      parseJsonResponse<{ forecasts?: StockoutForecast[] }>(fcRes, 'Failed to load forecasts.'),
+      parseJsonResponse<{ items?: ExpiryIntelligenceItem[] }>(expRes, 'Failed to load expiry data.'),
+      parseJsonResponse<{
+        recommendations?: RedistributionRecommendation[];
+        requests?: RedistributionRequest[];
+      }>(redRes, 'Failed to load redistributions.'),
+      parseJsonResponse<{
+        recommendations?: ProcurementRecommendation[];
+        orders?: PurchaseOrder[];
+      }>(procRes, 'Failed to load procurement.'),
+      parseJsonResponse<{ facilities?: Facility[] }>(facRes, 'Failed to load facilities.'),
     ]);
 
     setSummary(dashJson);
@@ -114,7 +117,7 @@ export default function App() {
     if (userRole === 'Administrator' || userRole === 'Hospital Manager') {
       const usrRes = await fetch('/api/users', { headers });
       if (usrRes.ok) {
-        const usrJson = await usrRes.json();
+        const usrJson = await parseJsonResponse<{ users?: UserProfile[] }>(usrRes);
         setUsers(usrJson.users ?? []);
       }
     } else {
@@ -128,8 +131,10 @@ export default function App() {
     async function init() {
       try {
         const res = await fetch('/api/auth/demo-session', { method: 'POST' });
-        if (!res.ok) throw new Error('Unable to start demo session.');
-        const data = await res.json();
+        const data = await parseJsonResponse<{ token: string; user: UserProfile }>(
+          res,
+          'Unable to start demo session.'
+        );
         if (!active) return;
         setToken(data.token);
         setCurrentUser(data.user);
@@ -160,8 +165,10 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Sign in failed.');
+    const data = await parseJsonResponse<{ token: string; user: UserProfile }>(
+      res,
+      'Sign in failed.'
+    );
     setToken(data.token);
     setCurrentUser(data.user);
     await loadAllWorkspaceData(data.token, data.user.role);
@@ -182,8 +189,10 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Registration failed.');
+    const data = await parseJsonResponse<{ token: string; user: UserProfile }>(
+      res,
+      'Registration failed.'
+    );
     setToken(data.token);
     setCurrentUser(data.user);
     await loadAllWorkspaceData(data.token, data.user.role);
@@ -202,9 +211,7 @@ export default function App() {
         ...(init.headers ?? {}),
       },
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Operation failed.');
-    return data;
+    return parseJsonResponse(res, 'Operation failed.');
   };
 
   if (booting) {

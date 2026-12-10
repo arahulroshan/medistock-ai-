@@ -75,7 +75,15 @@ export function AuthView({
 
     let active = true;
     fetch('/api/facilities/public')
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const text = await res.text();
+        try {
+          return JSON.parse(text);
+        } catch {
+          return null;
+        }
+      })
       .then((data) => {
         if (!active || !data?.facilities?.length) return;
         setPublicFacilities(data.facilities);

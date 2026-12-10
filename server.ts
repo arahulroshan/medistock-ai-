@@ -3,7 +3,6 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { GoogleGenAI, Type } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
 import { db, initializeDatabase } from './server/db.ts';
 import {
   hashPassword,
@@ -1150,7 +1149,13 @@ app.post('/api/ai/chat', requireAuth, async (req: AuthenticatedRequest, res) => 
 async function startServer() {
   const port = Number(process.env.PORT || 3000);
   const distDir = path.resolve(process.cwd(), 'dist');
-  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    (fs.existsSync(distDir) && process.env.VITE_DEV !== '1');
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
 
   if (isProd) {
     app.use(express.static(distDir));
@@ -1158,6 +1163,7 @@ async function startServer() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
